@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>منظّمي</title>
+<meta name="claude:search" content="An Arabic right-to-left personal organizer dashboard. You enter your class schedule, income, expenses, subscriptions, tasks and daily food spending. It has a floating glass bottom navigation bar.">
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@300;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#eef3f2;--card:#fff;--ink:#12302f;--mute:#5d7573;--line:#d5e1df;--acc:#0f7c72;--on:#fff;--warn:#a85400;--wbg:#fff0d9;--glass:rgba(255,255,255,.65);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0c1b1b;--card:#142828;--ink:#e6f2f0;--mute:#94adaa;--line:#274241;--acc:#4fd0c0;--on:#06201d;--warn:#ffc36b;--wbg:#3a2a0e;--glass:rgba(24,46,46,.65)}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0c1b1b;--card:#142828;--ink:#e6f2f0;--mute:#94adaa;--line:#274241;--acc:#4fd0c0;--on:#06201d;--warn:#ffc36b;--wbg:#3a2a0e;--glass:rgba(24,46,46,.65)}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font:300 15px/1.7 'Readex Pro',Tahoma,sans-serif}
+main{max-width:600px;margin:auto;padding:20px 16px 110px}
+h1{font-size:26px}h2{font-size:17px;margin:22px 0 8px;display:flex;justify-content:space-between;align-items:center}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:8px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.mute{color:var(--mute);font-size:13px}b{font-weight:500}
+.big{font-size:34px;font-weight:700;color:var(--acc)}
+.warn{background:var(--wbg);border-color:var(--warn)}.wt{color:var(--warn);font-weight:500}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:3px 14px;cursor:pointer}
+button.p{background:var(--acc);color:var(--on);border-color:var(--acc);font-weight:500}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+meter{width:100%;height:14px}
+.done b{text-decoration:line-through;opacity:.55}
+nav{position:fixed;bottom:0;inset-inline:0;padding:0 10px calc(12px + env(safe-area-inset-bottom,0px))}
+nav div{position:relative;display:flex;max-width:520px;margin:auto;background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:99px;padding:5px}
+nav button{flex:1;border:0;background:none;padding:8px 0;font-size:12px;z-index:1}
+nav button[aria-current=true]{color:var(--on);font-weight:500}
+nav i{position:absolute;top:5px;bottom:5px;width:calc((100% - 10px)/5);right:5px;border-radius:99px;background:var(--acc);transition:right .3s}
+@media(prefers-reduced-motion:reduce){nav i{transition:none}}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);width:min(92vw,420px);margin:auto;padding:16px}
+label{display:block;margin-bottom:8px;font-size:13px}
+input,select,textarea{display:block;width:100%;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav><div><i id="ind"></i></div></nav>
+<dialog id="dlg"></dialog>
+<script>
+const KEY='organizer-v1',DAYS=['السبت','الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];
+const TABS=['اليوم','الجدول','الفلوس','الاشتراكات','المهام'];
+const FREQ={monthly:'شهري',weekly:'أسبوعي',yearly:'سنوي',once:'مرة واحدة'},ST={active:'نشط',paused:'متوقف مؤقتًا',cancelled:'ملغي'};
+const num=['amount','المبلغ (ج.م)','number'],name=['name','الاسم','text'];
+const S={
+classes:['محاضرة',[['name','المادة','text'],['day','اليوم',DAYS],['from','من','time'],['to','إلى','time'],['building','المبنى','text'],['room','القاعة','text']]],
+income:['دخل',[name,num,['freq','التكرار',FREQ],['date','ميعاد الدفعة الجاية','date']]],
+fixed:['مصروف ثابت',[name,num,['freq','التكرار',FREQ],['date','ميعاد الاستحقاق','date']]],
+planned:['مصروف مخطط',[name,num,['date','التاريخ','date']]],
+subs:['اشتراك',[name,num,['freq','دورة الدفع',{monthly:'شهري',weekly:'أسبوعي',yearly:'سنوي'}],['date','ميعاد التجديد','date'],['status','الحالة',ST]]],
+tasks:['مهمة',[['name','المهمة','text'],['date','ميعاد التسليم','date']]],
+food:['أكل',[num,['date','التاريخ','date'],['name','ملاحظة (اختياري)','text']]]};
+let D={limit:'',classes:[],income:[],fixed:[],planned:[],subs:[],tasks:[],food:[]},tab=0,canSave=true,err='';
+try{const r=localStorage.getItem(KEY);if(r)Object.assign(D,JSON.parse(r))}catch(e){canSave=false;err='تعذّر فتح البيانات المحفوظة. أي تعديل دلوقتي مش هيتحفظ.'}
+function save(){if(canSave)try{localStorage.setItem(KEY,JSON.stringify(D));err=''}catch(e){err='التعديل ما اتحفظش على الجهاز. خد نسخة احتياطية.'}render()}
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"]/g,c=>`&#${c.charCodeAt(0)};`);
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today=()=>iso(new Date()),money=n=>(Math.round(n*100)/100).toLocaleString('en')+' ج.م';
+const sum=a=>a.reduce((t,x)=>t+ +x.amount,0);
+function next(x){if(!x.date||!x.freq||x.freq=='once')return x.date;const[y,m,d]=x.date.split('-').map(Number);let n=x.date,i=0;
+while(n<today()){i++;if(x.freq=='weekly')n=iso(new Date(y,m-1,d+7*i));else{const k=x.freq=='yearly'?12*i:i,last=new Date(y,m+k,0).getDate();n=iso(new Date(y,m-1+k,Math.min(d,last)))}}return n}
+const monthly=x=>x.freq=='weekly'?x.amount*52/12:x.freq=='yearly'?x.amount/12:x.freq=='once'?(x.date.slice(0,7)==today().slice(0,7)?+x.amount:0):+x.amount;
+const total=a=>a.reduce((t,x)=>t+monthly(x),0);
+function foodSums(){const n=new Date(),w=iso(new Date(n.getFullYear(),n.getMonth(),n.getDate()-(n.getDay()+1)%7)),t=today();
+return{day:sum(D.food.filter(f=>f.date==t)),week:sum(D.food.filter(f=>f.date>=w&&f.date<=t)),month:sum(D.food.filter(f=>f.date.slice(0,7)==t.slice(0,7)))}}
+function flag(c){const same=D.classes.filter(x=>x.name.trim()==c.name.trim()),count=b=>same.filter(x=>x.building.trim()==b.trim()).length;
+if(same.some(x=>count(x.building)>count(c.building)||(x.building.trim()!=c.building.trim()&&count(x.building)==count(c.building))))return'المادة دي في مبنى مختلف عن المعتاد أو مبناها بيتغير';
+return new Set(D.classes.filter(x=>x.day==c.day).map(x=>x.building.trim())).size>1?'اليوم ده فيه أكتر من مبنى':''}
+const head=(t,k)=>`<h2>${t}<button class="p" data-add="${k}">إضافة</button></h2>`;
+const empty='<p class="mute">لسه مفيش بيانات.</p>';
+const acts=(k,i)=>`<div><button data-edit="${k}:${i}">تعديل</button> <button data-del="${k}:${i}">حذف</button></div>`;
+function list(k,fn,sort){const a=D[k].map((x,i)=>[x,i]);if(sort)a.sort((p,q)=>sort(p[0]).localeCompare(sort(q[0])));return a.map(([x,i])=>{const[title,sub,cls,extra='']=fn(x,i);return`<div class="card ${cls||''}"><div class="row"><b>${esc(title)}</b>${extra}</div><div class="mute">${esc(sub)}</div>${cls=='warn'?`<div class="wt">⚠ ${flag(x)}</div>`:''}<div class="row"><span></span>${acts(k,i)}</div></div>`}).join('')||empty}
+const cls=c=>[c.name,`${c.from} إلى ${c.to} | مبنى ${c.building} | قاعة ${c.room}`,flag(c)?'warn':''];
+const line=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
+function view(){const f=foodSums(),t=today();
+if(tab==0){const lim=+D.limit,day=(new Date().getDay()+1)%7,soon=[...D.tasks.filter(x=>!x.done).map(x=>[x.date,x.name,'مهمة']),...D.subs.filter(x=>x.status=='active').map(x=>[next(x),x.name,'تجديد اشتراك']),...D.fixed.map(x=>[next(x),x.name,'مصروف ثابت']),...D.planned.map(x=>[x.date,x.name,'مصروف مخطط'])].filter(x=>x[0]>=t||x[2]=='مهمة').sort((a,b)=>a[0].localeCompare(b[0])).slice(0,6),inc=D.income.map(x=>[next(x),x]).filter(x=>x[0]>=t).sort((a,b)=>a[0].localeCompare(b[0]))[0];
+return`<h1>${new Date().toLocaleDateString('ar-EG',{weekday:'long',day:'numeric',month:'long'})}</h1>
+${head('أكل النهارده','food')}<div class="card ${lim&&f.day>lim?'warn':''}"><div class="big">${money(f.day)}</div>${lim?`<meter max="${lim}" value="${Math.min(f.day,lim)}"></meter><div>${f.day>lim?'عدّيت الحد بـ '+money(f.day-lim):'فاضلك '+money(lim-f.day)} من ${money(lim)}</div>`:'<div class="mute">حدد حد يومي علشان تظهر المقارنة.</div>'}<button data-limit>تعديل الحد اليومي</button>${line('الأسبوع (من السبت)',money(f.week))}${line('الشهر',money(f.month))}</div>
+<h2>محاضرات النهارده</h2>${D.classes.filter(c=>+c.day==day).sort((a,b)=>a.from.localeCompare(b.from)).map(c=>`<div class="card ${flag(c)?'warn':''}"><b>${esc(c.name)}</b><div>${esc(cls(c)[1])}</div></div>`).join('')||'<p class="mute">مفيش محاضرات مسجلة للنهارده.</p>'}
+<h2>قريب</h2>${soon.map(x=>`<div class="card ${x[0]<t?'warn':''}">${line(esc(x[1]),x[0])}<div class="mute">${x[2]}${x[0]<t?' متأخرة':''}</div></div>`).join('')||empty}
+<h2>الدخل الجاي</h2>${inc?`<div class="card">${line(esc(inc[1].name),money(+inc[1].amount))}<div class="mute">${inc[0]}</div></div>`:empty}
+${head('سجل الأكل','food').replace(/<button.*button>/,'')}${list('food',x=>[money(+x.amount),`${x.date} ${x.name||''}`],x=>x.date)}
+<h2>نسخة احتياطية</h2><button data-backup>حفظ أو استرجاع</button>`}
+if(tab==1)return head('جدول الأسبوع','classes')+(D.classes.length?DAYS.map((d,n)=>{const h=list('classes',c=>+c.day==n?cls(c):['','','skip'],c=>c.from);const box=document.createElement('div');box.innerHTML=h;box.querySelectorAll('.skip').forEach(e=>e.remove());return box.children.length?`<h2>${d}</h2>`+box.innerHTML:''}).join(''):empty);
+if(tab==2){const i=total(D.income),x=total(D.fixed),s=total(D.subs.filter(a=>a.status=='active')),p=sum(D.planned.filter(a=>a.date.slice(0,7)==t.slice(0,7))),left=i-x-s-p-f.month,row=a=>[a.name,`${money(+a.amount)} | ${FREQ[a.freq]||'مرة واحدة'} | ${next(a)}`];
+return`<h1>الفلوس</h1><div class="card"><div class="mute">الباقي من الشهر ده</div><div class="big" dir="ltr">${money(left)}</div>${line('الدخل الشهري',money(i))}${line('المصاريف الثابتة',money(x))}${line('الاشتراكات النشطة',money(s))}${line('المخطط الشهر ده',money(p))}${line('الأكل المسجل الشهر ده',money(f.month))}<div class="mute">الأسبوعي والسنوي بيتحسبوا كمتوسط شهري. ما تسجلش الاشتراك تاني ضمن المصاريف الثابتة.</div></div>${head('الدخل','income')}${list('income',row)}${head('المصاريف الثابتة','fixed')}${list('fixed',row)}${head('مصاريف مخططة','planned')}${list('planned',row,a=>a.date)}`}
+if(tab==3)return head('الاشتراكات','subs')+list('subs',a=>[a.name,`${money(+a.amount)} | ${FREQ[a.freq]} | التجديد ${a.status=='active'?next(a):a.date} | ${ST[a.status]}`]);
+return head('المهام','tasks')+list('tasks',(a,i)=>[a.name,`${a.date}${!a.done&&a.date<t?' (متأخرة)':''}`,a.done?'done':'',`<button data-done="${i}">${a.done?'رجّعها':'خلصت'}</button>`],a=>(a.done?'1':'0')+a.date)}
+function render(){$('app').innerHTML=(err?`<div class="card warn">${err}</div>`:'')+view();$('ind').style.right=`calc(5px + ${tab} * (100% - 10px) / 5)`;document.querySelectorAll('nav button').forEach((b,i)=>b.setAttribute('aria-current',i==tab))}
+function form(title,html,done){const d=$('dlg');d.innerHTML=`<form><h2>${title}</h2>${html}<div class="row"><button class="p">حفظ</button><button type="button" id="x">إلغاء</button></div></form>`;$('x').onclick=()=>d.close();d.firstChild.onsubmit=e=>{e.preventDefault();if(done(Object.fromEntries(new FormData(e.target)))!==false){d.close();save()}};d.showModal()}
+function edit(k,i){const[t,fields]=S[k],o=i==null?{}:D[k][i];form(t,fields.map(([n,l,type])=>{const v=o[n]??(k=='food'&&n=='date'?today():'');if(typeof type=='object')return`<label>${l}<select name="${n}" required><option value="">اختار</option>${Object.entries(type).map(([a,b])=>`<option value="${a}" ${String(v)==a?'selected':''}>${b}</option>`).join('')}</select></label>`;return`<label>${l}<input name="${n}" type="${type}" value="${esc(v)}" ${type=='number'?'min="0" step="0.01"':''} ${k=='food'&&n=='name'?'':'required'}></label>`}).join(''),v=>{if(i==null)D[k].push(v);else D[k][i]={...o,...v}})}
+document.querySelector('nav div').insertAdjacentHTML('beforeend',TABS.map((t,i)=>`<button data-tab="${i}">${t}</button>`).join(''));
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const q=b.dataset;
+if(q.tab){tab=+q.tab;render();scrollTo(0,0)}else if(q.add)edit(q.add);else if(q.edit){const[k,i]=q.edit.split(':');edit(k,+i)}
+else if(q.del){if(!q.sure){q.sure=1;b.textContent='متأكد؟';return}const[k,i]=q.del.split(':');D[k].splice(+i,1);save()}
+else if(q.done){const x=D.tasks[q.done];x.done=!x.done;save()}
+else if('limit'in q)form('الحد اليومي للأكل',`<label>المبلغ (ج.م)<input name="v" type="number" min="0" step="0.01" required value="${esc(D.limit)}"></label>`,v=>{D.limit=v.v});
+else if('backup'in q)form('نسخة احتياطية',`<p class="mute">انسخ النص واحفظه. للاسترجاع الصق نسخة قديمة مكانه واضغط حفظ (هتستبدل البيانات الحالية).</p><textarea name="j" rows="8" dir="ltr">${esc(JSON.stringify(D))}</textarea>`,v=>{try{const n=JSON.parse(v.j);if(!Object.keys(S).every(k=>Array.isArray(n[k])))throw 0;D=n;canSave=true}catch(x){alertBox();return false}})});
+function alertBox(){const a=document.querySelector('#dlg textarea');a.insertAdjacentHTML('beforebegin','<p class="wt">النص ده مش نسخة احتياطية صحيحة.</p>')}
+render();
+</script>
+</body>
+</html>
